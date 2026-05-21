@@ -51,6 +51,7 @@
     <link type="text/css" rel="stylesheet" href="css/ide.css">
     <link type="text/css" rel="stylesheet" href="css/semantic.css">
     <link type="text/css" rel="stylesheet" href="css/site.css">
+    <link type="text/css" rel="stylesheet" href="css/mobile.css">
 
     <title>Judge0 IDE</title>
     <meta name="title" content="Judge0 IDE">
@@ -216,6 +217,147 @@
                     <i class="arrow up icon"></i>
                 </button>
             </form>
+        </div>
+    </div>
+
+    <!-- Mobile Layout Container -->
+    <div id="judge0-mobile-content" class="mobile-only">
+        <!-- Mobile Header -->
+        <div class="mobile-header">
+            <div class="mobile-header-left">
+                <span class="mobile-logo">Judge0 Mobile</span>
+            </div>
+            <div class="mobile-header-center">
+                <button id="mobile-lang-btn" class="mobile-lang-button">
+                    <span id="mobile-lang-text">Loading...</span>
+                    <i class="chevron down icon" style="margin-left: 5px; font-size: 0.8em;"></i>
+                </button>
+            </div>
+            <div class="mobile-header-right">
+                <button id="mobile-file-menu-btn" class="ui icon button basic inverted"><i class="ellipsis vertical icon"></i></button>
+            </div>
+        </div>
+
+        <!-- Status & loading overlay indicator -->
+        <div id="mobile-status-indicator" class="mobile-status-indicator">
+            <div class="status-dot"></div>
+            <span id="mobile-status-text">Ready</span>
+        </div>
+
+        <!-- Mobile Body/Tabs Container -->
+        <div class="mobile-body">
+            <!-- Tab 1: Editor -->
+            <div id="mobile-tab-editor" class="mobile-tab-content active">
+                <div class="mobile-editor-shell">
+                    <button id="mobile-keyboard-trigger" class="mobile-keyboard-trigger" type="button">
+                        <i class="keyboard outline icon"></i>
+                        Keyboard
+                    </button>
+                    <div id="mobile-source-editor-container"></div>
+                </div>
+                <!-- Keyboard Accessory Bar -->
+                <div id="keyboard-accessory-bar">
+                    <button class="accessory-key" data-insert="	">Tab</button>
+                    <button class="accessory-key" data-insert="{">{</button>
+                    <button class="accessory-key" data-insert="}">}</button>
+                    <button class="accessory-key" data-insert="(">(</button>
+                    <button class="accessory-key" data-insert=")">)</button>
+                    <button class="accessory-key" data-insert="[">[</button>
+                    <button class="accessory-key" data-insert="]">]</button>
+                    <button class="accessory-key" data-insert=";">;</button>
+                    <button class="accessory-key" data-insert="=">=</button>
+                    <button class="accessory-key" data-insert="+">+</button>
+                    <button class="accessory-key" data-insert="-">-</button>
+                    <button class="accessory-key" data-insert="*">*</button>
+                    <button class="accessory-key" data-insert="/">/</button>
+                </div>
+            </div>
+
+            <!-- Tab 2: Terminal (Stacked Input/Output) -->
+            <div id="mobile-tab-terminal" class="mobile-tab-content">
+                <div class="terminal-panel-stack">
+                    <div class="terminal-section">
+                        <div class="terminal-section-header">
+                            <i class="keyboard outline icon"></i> Input (stdin)
+                        </div>
+                        <div id="mobile-stdin-editor-container"></div>
+                    </div>
+                    <div class="terminal-divider"></div>
+                    <div class="terminal-section">
+                        <div class="terminal-section-header">
+                            <i class="terminal icon"></i> Output (stdout)
+                        </div>
+                        <div id="mobile-stdout-editor-container"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab 3: AI Assistant -->
+            <div id="mobile-tab-ai" class="mobile-tab-content">
+                <div id="mobile-ai-chat-placeholder"></div>
+            </div>
+        </div>
+
+        <!-- Mobile Bottom Navigation -->
+        <div class="mobile-bottom-nav">
+            <button class="nav-item active" data-tab="editor">
+                <i class="code icon"></i>
+                <span>Editor</span>
+            </button>
+            <button class="nav-item" data-tab="terminal">
+                <i class="terminal icon"></i>
+                <span>Terminal</span>
+            </button>
+            <button class="nav-item" data-tab="ai" style="display: none !important;">
+                <i class="comment alternate outline icon"></i>
+                <span>AI Chat</span>
+            </button>
+        </div>
+
+        <!-- Mobile Floating Action Button (Run Code) -->
+        <button id="mobile-run-btn" class="mobile-fab">
+            <i class="play icon"></i>
+        </button>
+        
+        <!-- Mobile File Options Bottom Sheet/Modal -->
+        <div id="mobile-file-modal" class="ui modal">
+            <div class="header">File Operations</div>
+            <div class="content">
+                <div class="ui list inverted">
+                    <div class="item" id="mobile-open-file-item" style="padding: 15px; cursor: pointer; font-size: 1.2em; color: var(--text-main) !important;">
+                        <i class="folder open icon"></i> Open File...
+                    </div>
+                    <div class="item" id="mobile-save-file-item" style="padding: 15px; cursor: pointer; font-size: 1.2em; color: var(--text-main) !important;">
+                        <i class="save icon"></i> Save File
+                    </div>
+                    <div class="item" id="mobile-theme-toggle-item" style="padding: 15px; cursor: pointer; font-size: 1.2em; color: var(--text-main) !important;">
+                        <i class="adjust icon"></i> Toggle Theme
+                    </div>
+                </div>
+            </div>
+            <div class="actions">
+                <div class="ui cancel red basic button"><i class="remove icon"></i> Close</div>
+            </div>
+        </div>
+
+        <!-- Mobile Language Selector Bottom Sheet -->
+        <div id="mobile-lang-modal" class="mobile-sheet" aria-hidden="true">
+            <div id="mobile-lang-backdrop" class="mobile-sheet-backdrop"></div>
+            <div class="mobile-sheet-panel">
+                <div class="header">Select Language</div>
+                <div class="content">
+                    <div class="ui search input fluid inverted" style="margin-bottom: 15px;">
+                    <i class="search icon"></i>
+                    <input id="mobile-lang-search" type="text" placeholder="Search language..." style="background: rgba(255,255,255,0.05) !important; border: 1px solid var(--border-color) !important; color: var(--text-main) !important; border-radius: 8px !important;">
+                    </div>
+                    <div id="mobile-lang-list" class="ui list inverted">
+                        <!-- Loaded dynamically in JS -->
+                    </div>
+                </div>
+                <div class="actions">
+                    <div id="mobile-lang-close-btn" class="ui red basic button"><i class="remove icon"></i> Close</div>
+                </div>
+            </div>
         </div>
     </div>
 

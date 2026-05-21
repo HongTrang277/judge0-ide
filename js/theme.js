@@ -100,6 +100,16 @@ document.addEventListener("DOMContentLoaded", function () {
         theme.set(configuration.get("theme"), false);
     });
     document.getElementById("judge0-theme-toggle-btn").addEventListener("click", theme.toggle);
+    const mobileThemeToggleItem = document.getElementById("mobile-theme-toggle-item");
+    if (mobileThemeToggleItem) {
+        mobileThemeToggleItem.addEventListener("click", function() {
+            theme.toggle();
+            // Close mobile menu if it's open (using Semantic UI modal)
+            if ($ && $("#mobile-file-modal").length) {
+                $("#mobile-file-modal").modal("hide");
+            }
+        });
+    }
 });
 
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", (e) => {

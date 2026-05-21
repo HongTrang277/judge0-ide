@@ -10,15 +10,18 @@ const AUTH_HEADERS = API_KEY ? {
 const CE = "CE";
 const EXTRA_CE = "EXTRA_CE";
 
-const AUTHENTICATED_CE_BASE_URL = "https://ce.judge0.com";
-const AUTHENTICATED_EXTRA_CE_BASE_URL = "https://extra-ce.judge0.com";
+// Lấy IP/Hostname động của máy chủ chạy Frontend để gọi về Backend cục bộ
+const SERVER_IP = window.location.hostname || "localhost";
+
+const AUTHENTICATED_CE_BASE_URL = `http://${SERVER_IP}:2358`;
+const AUTHENTICATED_EXTRA_CE_BASE_URL = `http://${SERVER_IP}:2359`;
 
 var AUTHENTICATED_BASE_URL = {};
 AUTHENTICATED_BASE_URL[CE] = AUTHENTICATED_CE_BASE_URL;
 AUTHENTICATED_BASE_URL[EXTRA_CE] = AUTHENTICATED_EXTRA_CE_BASE_URL;
 
-const UNAUTHENTICATED_CE_BASE_URL = "https://ce.judge0.com";
-const UNAUTHENTICATED_EXTRA_CE_BASE_URL = "https://extra-ce.judge0.com";
+const UNAUTHENTICATED_CE_BASE_URL = `http://${SERVER_IP}:2358`;
+const UNAUTHENTICATED_EXTRA_CE_BASE_URL = `http://${SERVER_IP}:2359`;
 
 var UNAUTHENTICATED_BASE_URL = {};
 UNAUTHENTICATED_BASE_URL[CE] = UNAUTHENTICATED_CE_BASE_URL;
@@ -46,6 +49,7 @@ var timeStart;
 
 var sqliteAdditionalFiles;
 var languages = {};
+var isMobile = false;
 
 var layoutConfig = {
     settings: {
@@ -143,6 +147,10 @@ function showHttpError(jqXHR) {
 function handleRunError(jqXHR) {
     showHttpError(jqXHR);
     $runBtn.removeClass("loading");
+    if (isMobile) {
+        $("#mobile-run-btn").removeClass("loading");
+        $("#mobile-status-indicator").removeClass("show");
+    }
 
     window.top.postMessage(JSON.parse(JSON.stringify({
         event: "runError",
@@ -167,6 +175,14 @@ function handleResult(data) {
     stdoutEditor.setValue(output);
 
     $runBtn.removeClass("loading");
+    if (isMobile) {
+        $("#mobile-run-btn").removeClass("loading");
+        $("#mobile-status-indicator").addClass("show");
+        $("#mobile-status-text").html(`<i class="check circle icon" style="color: var(--accent-success);"></i> ${status.description}`);
+        setTimeout(() => {
+            $("#mobile-status-indicator").removeClass("show");
+        }, 4000);
+    }
 
     window.top.postMessage(JSON.parse(JSON.stringify({
         event: "postExecution",
@@ -195,13 +211,24 @@ function run() {
         return;
     } else {
         $runBtn.addClass("loading");
+        if (isMobile) {
+            $("#mobile-run-btn").addClass("loading");
+            $("#mobile-status-indicator").addClass("show");
+            $("#mobile-status-text").html("<i class='spinner loading icon'></i> Running...");
+        }
     }
 
     stdoutEditor.setValue("");
     $statusLine.html("");
 
-    let x = layout.root.getItemsById("stdout")[0];
-    x.parent.header.parent.setActiveContentItem(x);
+    if (!isMobile) {
+        let x = layout.root.getItemsById("stdout")[0];
+        if (x) {
+            x.parent.header.parent.setActiveContentItem(x);
+        }
+    } else {
+        $(".mobile-bottom-nav .nav-item[data-tab='terminal']").click();
+    }
 
     let sourceValue = encode(sourceEditor.getValue());
     let stdinValue = encode(stdinEditor.getValue());
@@ -300,11 +327,15 @@ function fetchSubmission(flavor, region, submission_token, iteration) {
 }
 
 function setSourceCodeName(name) {
-    $(".lm_title")[0].innerText = name;
+    let lmTitle = $(".lm_title")[0];
+    if (lmTitle) {
+        lmTitle.innerText = name;
+    }
 }
 
 function getSourceCodeName() {
-    return $(".lm_title")[0].innerText;
+    let lmTitle = $(".lm_title")[0];
+    return lmTitle ? lmTitle.innerText : "main.cpp";
 }
 
 function openFile(content, filename) {
@@ -375,7 +406,9 @@ async function loadLangauges() {
                     }
                 }
             },
-            error: reject
+            error: function (err) {
+                console.warn("Failed to load CE languages:", err);
+            }
         }).always(function () {
             $.ajax({
                 url: UNAUTHENTICATED_EXTRA_CE_BASE_URL + "/languages",
@@ -391,10 +424,47 @@ async function loadLangauges() {
                         }
                     }
                 },
-                error: reject
+                error: function (err) {
+                    console.warn("Failed to load Extra CE languages:", err);
+                }
             }).always(function () {
                 options.sort((a, b) => a.text.localeCompare(b.text));
                 $selectLanguage.append(options);
+                if (isMobile) {
+                    let listHtml = "";
+                    options.forEach(opt => {
+                        listHtml += `<div class="item mobile-lang-item" data-id="${opt.value}" data-flavor="${opt.getAttribute("flavor")}" style="padding: 12px 16px; cursor: pointer; font-size: 1.1em; color: var(--text-main) !important; border-bottom: 1px solid var(--border-color); display: block;">
+                            ${opt.text}
+                        </div>`;
+                    });
+                    $("#mobile-lang-list").html(listHtml);
+
+                    // Add search filtering
+                    $("#mobile-lang-search").on("input", function() {
+                        const val = $(this).val().toLowerCase();
+                        $(".mobile-lang-item").each(function() {
+                            const text = $(this).text().toLowerCase();
+                            $(this).toggle(text.includes(val));
+                        });
+                    });
+
+                    // Item selection handler for mobile tap/click
+                    $("#mobile-lang-list").off("click", ".mobile-lang-item").on("click", ".mobile-lang-item", function() {
+                        const id = $(this).data("id");
+                        const flavor = $(this).data("flavor");
+
+                        selectLanguageByFlavorAndId(id, flavor);
+
+                        $("#mobile-lang-text").text($(this).text().trim());
+                        closeMobileLanguageSheet();
+                    });
+
+                    // Set initial name
+                    const selectedOpt = $selectLanguage.find(":selected");
+                    if (selectedOpt.length) {
+                        $("#mobile-lang-text").text(selectedOpt.text().trim());
+                    }
+                }
                 resolve();
             });
         });
@@ -410,10 +480,74 @@ async function loadSelectedLanguage(skipSetDefaultSourceCodeName = false) {
 }
 
 function selectLanguageByFlavorAndId(languageId, flavor) {
-    let option = $selectLanguage.find(`[value=${languageId}][flavor=${flavor}]`);
+    let option = $selectLanguage.find(`[value="${languageId}"][flavor="${flavor}"]`);
     if (option.length) {
         option.prop("selected", true);
         $selectLanguage.trigger("change", { skipSetDefaultSourceCodeName: true });
+    }
+}
+
+function openMobileLanguageSheet() {
+    const sheet = document.getElementById("mobile-lang-modal");
+    if (!sheet) {
+        return;
+    }
+
+    sheet.classList.add("open");
+    sheet.setAttribute("aria-hidden", "false");
+    document.body.classList.add("mobile-sheet-open");
+}
+
+function closeMobileLanguageSheet() {
+    const sheet = document.getElementById("mobile-lang-modal");
+    if (!sheet) {
+        return;
+    }
+
+    sheet.classList.remove("open");
+    sheet.setAttribute("aria-hidden", "true");
+    document.body.classList.remove("mobile-sheet-open");
+}
+
+function focusMobileEditor(editor, containerId, options = {}) {
+    if (!editor) {
+        return;
+    }
+
+    const container = document.getElementById(containerId);
+    const aggressive = !!options.aggressive;
+
+    if (container && aggressive) {
+        container.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+
+    editor.focus();
+
+    if (aggressive) {
+        const position = editor.getPosition() || { lineNumber: 1, column: 1 };
+        editor.setPosition(position);
+        editor.revealPositionInCenterIfOutsideViewport(position);
+    }
+
+    if (!container) {
+        return;
+    }
+
+    const tryFocusInput = function () {
+        const input = container.querySelector("textarea.inputarea");
+        if (input) {
+            input.removeAttribute("readonly");
+            input.focus({ preventScroll: true });
+            if (aggressive) {
+                input.click();
+            }
+        }
+    };
+
+    tryFocusInput();
+    if (aggressive) {
+        requestAnimationFrame(tryFocusInput);
+        setTimeout(tryFocusInput, 50);
     }
 }
 
@@ -475,11 +609,15 @@ function refreshSiteContentHeight() {
 
 function refreshLayoutSize() {
     refreshSiteContentHeight();
-    layout.updateSize();
+    if (layout) {
+        layout.updateSize();
+    }
 }
 
 window.addEventListener("resize", refreshLayoutSize);
 document.addEventListener("DOMContentLoaded", async function () {
+    isMobile = window.innerWidth < 768;
+
     $(".ui.selection.dropdown").dropdown();
     $("[data-content]").popup({
         lastResort: "left center"
@@ -493,7 +631,15 @@ document.addEventListener("DOMContentLoaded", async function () {
     $selectLanguage.change(function (event, data) {
         let skipSetDefaultSourceCodeName = (data && data.skipSetDefaultSourceCodeName) || !!gPuterFile;
         loadSelectedLanguage(skipSetDefaultSourceCodeName);
+        if (isMobile) {
+            $("#mobile-lang-text").text($selectLanguage.find(":selected").text().trim());
+        }
     });
+
+    if (isMobile) {
+    // Mobile language button triggers modal (already bound elsewhere)
+    // No need for #mobile-select-language element which does not exist
+}
 
     await loadLangauges();
 
@@ -561,127 +707,254 @@ document.addEventListener("DOMContentLoaded", async function () {
     });
 
     require(["vs/editor/editor.main"], function (ignorable) {
-        layout = new GoldenLayout(layoutConfig, $("#judge0-site-content"));
-
-        layout.registerComponent("source", function (container, state) {
-            sourceEditor = monaco.editor.create(container.getElement()[0], {
+        if (isMobile) {
+            sourceEditor = monaco.editor.create(document.getElementById("mobile-source-editor-container"), {
                 automaticLayout: true,
                 scrollBeyondLastLine: true,
-                readOnly: state.readOnly,
                 language: "cpp",
-                minimap: {
-                    enabled: true
-                }
+                theme: "vs-dark",
+                readOnly: false,
+                minimap: { enabled: false },
+                wordWrap: "on",
+                wrappingIndent: "same",
+                scrollbar: {
+                    horizontal: "hidden",
+                    alwaysConsumeMouseWheel: false
+                },
+                overviewRulerLanes: 0
             });
 
             sourceEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, run);
 
-            monaco.languages.registerInlineCompletionsProvider('*', {
-                provideInlineCompletions: async (model, position) => {
-                    if (!puter.auth.isSignedIn() || !document.getElementById("judge0-inline-suggestions").checked || !configuration.get("appOptions.showAIAssistant")) {
-                        return;
-                    }
-
-                    const textBeforeCursor = model.getValueInRange({
-                        startLineNumber: 1,
-                        startColumn: 1,
-                        endLineNumber: position.lineNumber,
-                        endColumn: position.column
-                    });
-
-                    const textAfterCursor = model.getValueInRange({
-                        startLineNumber: position.lineNumber,
-                        startColumn: position.column,
-                        endLineNumber: model.getLineCount(),
-                        endColumn: model.getLineMaxColumn(model.getLineCount())
-                    });
-
-                    const aiResponse = await puter.ai.chat([{
-                        role: "user",
-                        content: `You are a code completion assistant. Given the following context, generate the most likely code completion.
-
-                    ### Code Before Cursor:
-                    ${textBeforeCursor}
-
-                    ### Code After Cursor:
-                    ${textAfterCursor}
-
-                    ### Instructions:
-                    - Predict the next logical code segment.
-                    - Ensure the suggestion is syntactically and contextually correct.
-                    - Keep the completion concise and relevant.
-                    - Do not repeat existing code.
-                    - Provide only the missing code.
-                    - **Respond with only the code, without markdown formatting.**
-                    - **Do not include triple backticks (\`\`\`) or additional explanations.**
-
-                    ### Completion:`.trim()
-                    }], {
-                        model: document.getElementById("judge0-chat-model-select").value,
-                    });
-
-                    let aiResponseValue = aiResponse?.toString().trim() || "";
-
-                    if (Array.isArray(aiResponseValue)) {
-                        aiResponseValue = aiResponseValue.map(v => v.text).join("\n").trim();
-                    }
-
-                    if (!aiResponseValue || aiResponseValue.length === 0) {
-                        return;
-                    }
-
-                    return {
-                        items: [{
-                            insertText: aiResponseValue,
-                            range: new monaco.Range(
-                                position.lineNumber,
-                                position.column,
-                                position.lineNumber,
-                                position.column
-                            )
-                        }]
-                    };
+            stdinEditor = monaco.editor.create(document.getElementById("mobile-stdin-editor-container"), {
+                automaticLayout: true,
+                scrollBeyondLastLine: false,
+                language: "plaintext",
+                theme: "vs-dark",
+                readOnly: false,
+                minimap: { enabled: false },
+                wordWrap: "on",
+                wrappingIndent: "same",
+                scrollbar: {
+                    horizontal: "hidden",
+                    alwaysConsumeMouseWheel: false
                 },
-                handleItemDidShow: () => { },
-                freeInlineCompletions: () => { }
+                overviewRulerLanes: 0
             });
-        });
 
-        layout.registerComponent("stdin", function (container, state) {
-            stdinEditor = monaco.editor.create(container.getElement()[0], {
+            stdoutEditor = monaco.editor.create(document.getElementById("mobile-stdout-editor-container"), {
                 automaticLayout: true,
                 scrollBeyondLastLine: false,
-                readOnly: state.readOnly,
+                readOnly: true,
                 language: "plaintext",
-                minimap: {
-                    enabled: false
+                theme: "vs-dark",
+                minimap: { enabled: false },
+                wordWrap: "on",
+                wrappingIndent: "same",
+                scrollbar: {
+                    horizontal: "hidden",
+                    alwaysConsumeMouseWheel: false
+                },
+                overviewRulerLanes: 0
+            });
+
+            // Force focus into Monaco's hidden textarea so virtual keyboard appears on mobile
+            $("#mobile-source-editor-container").on("click pointerup touchend", function() {
+                focusMobileEditor(sourceEditor, "mobile-source-editor-container");
+            });
+            $("#mobile-keyboard-trigger").on("click pointerup touchend", function(event) {
+                event.preventDefault();
+                focusMobileEditor(sourceEditor, "mobile-source-editor-container", { aggressive: true });
+            });
+
+            $("#mobile-stdin-editor-container").on("click pointerup touchend", function() {
+                focusMobileEditor(stdinEditor, "mobile-stdin-editor-container");
+            });
+
+            // Bind mobile UI tab switching
+            $(".mobile-bottom-nav .nav-item").click(function() {
+                $(".mobile-bottom-nav .nav-item").removeClass("active");
+                $(this).addClass("active");
+
+                const tabId = $(this).attr("data-tab");
+                $(".mobile-tab-content").removeClass("active");
+                $(`#mobile-tab-${tabId}`).addClass("active");
+                
+                if (tabId === "ai") {
+                    $("#mobile-ai-chat-placeholder").append($("#judge0-chat-container"));
+                }
+                
+                // Force Monaco Editors to layout properly when tabs become visible
+                setTimeout(function() {
+                    if (sourceEditor) sourceEditor.layout();
+                    if (stdinEditor) stdinEditor.layout();
+                    if (stdoutEditor) stdoutEditor.layout();
+                }, 100);
+            });
+
+            // Bind accessory keys
+            $(".accessory-key").click(function() {
+                const text = $(this).attr("data-insert");
+                if (sourceEditor) {
+                    sourceEditor.trigger('keyboard', 'type', { text: text });
+                    sourceEditor.focus();
                 }
             });
-        });
 
-        layout.registerComponent("stdout", function (container, state) {
-            stdoutEditor = monaco.editor.create(container.getElement()[0], {
-                automaticLayout: true,
-                scrollBeyondLastLine: false,
-                readOnly: state.readOnly,
-                language: "plaintext",
-                minimap: {
-                    enabled: false
-                }
+            // Bind run button
+            $("#mobile-run-btn").click(run);
+
+            // Bind language selector
+            $("#mobile-lang-btn").click(function() {
+                openMobileLanguageSheet();
             });
-        });
+            $("#mobile-lang-backdrop, #mobile-lang-close-btn").click(closeMobileLanguageSheet);
 
-        layout.registerComponent("ai", function (container, state) {
-            container.getElement()[0].appendChild(document.getElementById("judge0-chat-container"));
-        });
+            // Bind file operations
+            $("#mobile-file-menu-btn").click(function() {
+                $("#mobile-file-modal").modal({
+                    detachable: false,
+                    transition: "slide up"
+                }).modal("show");
+            });
+            $("#mobile-open-file-item").click(function() {
+                $("#mobile-file-modal").modal("hide");
+                openAction();
+            });
+            $("#mobile-save-file-item").click(function() {
+                $("#mobile-file-modal").modal("hide");
+                saveAction();
+            });
+            $("#mobile-theme-toggle-item").click(function() {
+                $("#mobile-file-modal").modal("hide");
+                $("#judge0-theme-toggle-btn").click();
+            });
 
-        layout.on("initialised", function () {
             setDefaults();
-            refreshLayoutSize();
             window.top.postMessage({ event: "initialised" }, "*");
-        });
+        } else {
+            layout = new GoldenLayout(layoutConfig, $("#judge0-site-content"));
 
-        layout.init();
+            layout.registerComponent("source", function (container, state) {
+                sourceEditor = monaco.editor.create(container.getElement()[0], {
+                    automaticLayout: true,
+                    scrollBeyondLastLine: true,
+                    readOnly: state.readOnly,
+                    language: "cpp",
+                    minimap: {
+                        enabled: true
+                    }
+                });
+
+                sourceEditor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, run);
+
+                monaco.languages.registerInlineCompletionsProvider('*', {
+                    provideInlineCompletions: async (model, position) => {
+                        if (!puter.auth.isSignedIn() || !document.getElementById("judge0-inline-suggestions").checked || !configuration.get("appOptions.showAIAssistant")) {
+                            return;
+                        }
+
+                        const textBeforeCursor = model.getValueInRange({
+                            startLineNumber: 1,
+                            startColumn: 1,
+                            endLineNumber: position.lineNumber,
+                            endColumn: position.column
+                        });
+
+                        const textAfterCursor = model.getValueInRange({
+                            startLineNumber: position.lineNumber,
+                            startColumn: position.column,
+                            endLineNumber: model.getLineCount(),
+                            endColumn: model.getLineMaxColumn(model.getLineCount())
+                        });
+
+                        const aiResponse = await puter.ai.chat([{
+                            role: "user",
+                            content: `You are a code completion assistant. Given the following context, generate the most likely code completion.
+
+                        ### Code Before Cursor:
+                        ${textBeforeCursor}
+
+                        ### Code After Cursor:
+                        ${textAfterCursor}
+
+                        ### Instructions:
+                        - Predict the next logical code segment.
+                        - Ensure the suggestion is syntactically and contextually correct.
+                        - Keep the completion concise and relevant.
+                        - Do not repeat existing code.
+                        - Provide only the missing code.
+                        - **Respond with only the code, without markdown formatting.**
+                        - **Do not include triple backticks (\`\`\`) or additional explanations.**
+
+                        ### Completion:`.trim()
+                        }], {
+                            model: document.getElementById("judge0-chat-model-select").value,
+                        });
+
+                        let aiResponseValue = aiResponse?.toString().trim() || "";
+
+                        if (Array.isArray(aiResponseValue)) {
+                            aiResponseValue = aiResponseValue.map(v => v.text).join("\n").trim();
+                        }
+
+                        if (!aiResponseValue || aiResponseValue.length === 0) {
+                            return;
+                        }
+
+                        return {
+                            items: [{
+                                insertText: aiResponseValue,
+                                range: new monaco.Range(
+                                    position.lineNumber,
+                                    position.column,
+                                    position.lineNumber,
+                                    position.column
+                                )
+                            }]
+                        };
+                    },
+                    handleItemDidShow: () => { },
+                    freeInlineCompletions: () => { }
+                });
+            });
+
+            layout.registerComponent("stdin", function (container, state) {
+                stdinEditor = monaco.editor.create(container.getElement()[0], {
+                    automaticLayout: true,
+                    scrollBeyondLastLine: false,
+                    readOnly: state.readOnly,
+                    language: "plaintext",
+                    minimap: {
+                        enabled: false
+                    }
+                });
+            });
+
+            layout.registerComponent("stdout", function (container, state) {
+                stdoutEditor = monaco.editor.create(container.getElement()[0], {
+                    automaticLayout: true,
+                    scrollBeyondLastLine: false,
+                    readOnly: state.readOnly,
+                    language: "plaintext",
+                    minimap: {
+                        enabled: false
+                    }
+                });
+            });
+
+            layout.registerComponent("ai", function (container, state) {
+                container.getElement()[0].appendChild(document.getElementById("judge0-chat-container"));
+            });
+
+            layout.on("initialised", function () {
+                setDefaults();
+                refreshLayoutSize();
+                window.top.postMessage({ event: "initialised" }, "*");
+            });
+
+            layout.init();
+        }
     });
 
     let superKey = "⌘";
@@ -876,7 +1149,7 @@ const DEFAULT_STDIN = "\
 
 const DEFAULT_COMPILER_OPTIONS = "";
 const DEFAULT_CMD_ARGUMENTS = "";
-const DEFAULT_LANGUAGE_ID = 105; // C++ (GCC 14.1.0) (https://ce.judge0.com/languages/105)
+const DEFAULT_LANGUAGE_ID = 54; // C++ (GCC 9.2.0) (http://localhost:2358/languages/54)
 
 function getEditorLanguageMode(languageName) {
     const DEFAULT_EDITOR_LANGUAGE_MODE = "plaintext";
@@ -915,23 +1188,23 @@ function getEditorLanguageMode(languageName) {
 
 const EXTENSIONS_TABLE = {
     "asm": { "flavor": CE, "language_id": 45 }, // Assembly (NASM 2.14.02)
-    "c": { "flavor": CE, "language_id": 103 }, // C (GCC 14.1.0)
-    "cpp": { "flavor": CE, "language_id": 105 }, // C++ (GCC 14.1.0)
-    "cs": { "flavor": EXTRA_CE, "language_id": 29 }, // C# (.NET Core SDK 7.0.400)
-    "go": { "flavor": CE, "language_id": 95 }, // Go (1.18.5)
-    "java": { "flavor": CE, "language_id": 91 }, // Java (JDK 17.0.6)
-    "js": { "flavor": CE, "language_id": 102 }, // JavaScript (Node.js 22.08.0)
+    "c": { "flavor": CE, "language_id": 50 }, // C (GCC 9.2.0)
+    "cpp": { "flavor": CE, "language_id": 54 }, // C++ (GCC 9.2.0)
+    "cs": { "flavor": CE, "language_id": 51 }, // C# (Mono 6.6.0.161)
+    "go": { "flavor": CE, "language_id": 60 }, // Go (1.13.5)
+    "java": { "flavor": CE, "language_id": 62 }, // Java (OpenJDK 13.0.1)
+    "js": { "flavor": CE, "language_id": 63 }, // JavaScript (Node.js 12.14.0)
     "lua": { "flavor": CE, "language_id": 64 }, // Lua (5.3.5)
     "pas": { "flavor": CE, "language_id": 67 }, // Pascal (FPC 3.0.4)
-    "php": { "flavor": CE, "language_id": 98 }, // PHP (8.3.11)
-    "py": { "flavor": EXTRA_CE, "language_id": 25 }, // Python for ML (3.11.2)
-    "r": { "flavor": CE, "language_id": 99 }, // R (4.4.1)
+    "php": { "flavor": CE, "language_id": 68 }, // PHP (7.4.1)
+    "py": { "flavor": CE, "language_id": 71 }, // Python (3.8.1)
+    "r": { "flavor": CE, "language_id": 80 }, // R (4.0.0)
     "rb": { "flavor": CE, "language_id": 72 }, // Ruby (2.7.0)
     "rs": { "flavor": CE, "language_id": 73 }, // Rust (1.40.0)
     "scala": { "flavor": CE, "language_id": 81 }, // Scala (2.13.2)
     "sh": { "flavor": CE, "language_id": 46 }, // Bash (5.0.0)
     "swift": { "flavor": CE, "language_id": 83 }, // Swift (5.2.3)
-    "ts": { "flavor": CE, "language_id": 101 }, // TypeScript (5.6.2)
+    "ts": { "flavor": CE, "language_id": 74 }, // TypeScript (3.7.4)
     "txt": { "flavor": CE, "language_id": 43 }, // Plain Text
 };
 
