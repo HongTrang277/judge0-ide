@@ -11,7 +11,7 @@ const CE = "CE";
 const EXTRA_CE = "EXTRA_CE";
 
 // Lấy IP/Hostname động của máy chủ chạy Frontend để gọi về Backend cục bộ
-const SERVER_IP = window.location.hostname || "localhost";
+const SERVER_IP = "intern-deploy.limgrow.com";
 
 const AUTHENTICATED_CE_BASE_URL = `http://${SERVER_IP}:2358`;
 const AUTHENTICATED_EXTRA_CE_BASE_URL = `http://${SERVER_IP}:2359`;
@@ -440,16 +440,16 @@ async function loadLangauges() {
                     $("#mobile-lang-list").html(listHtml);
 
                     // Add search filtering
-                    $("#mobile-lang-search").on("input", function() {
+                    $("#mobile-lang-search").on("input", function () {
                         const val = $(this).val().toLowerCase();
-                        $(".mobile-lang-item").each(function() {
+                        $(".mobile-lang-item").each(function () {
                             const text = $(this).text().toLowerCase();
                             $(this).toggle(text.includes(val));
                         });
                     });
 
                     // Item selection handler for mobile tap/click
-                    $("#mobile-lang-list").off("click", ".mobile-lang-item").on("click", ".mobile-lang-item", function() {
+                    $("#mobile-lang-list").off("click", ".mobile-lang-item").on("click", ".mobile-lang-item", function () {
                         const id = $(this).data("id");
                         const flavor = $(this).data("flavor");
 
@@ -637,9 +637,9 @@ document.addEventListener("DOMContentLoaded", async function () {
     });
 
     if (isMobile) {
-    // Mobile language button triggers modal (already bound elsewhere)
-    // No need for #mobile-select-language element which does not exist
-}
+        // Mobile language button triggers modal (already bound elsewhere)
+        // No need for #mobile-select-language element which does not exist
+    }
 
     await loadLangauges();
 
@@ -759,33 +759,33 @@ document.addEventListener("DOMContentLoaded", async function () {
             });
 
             // Force focus into Monaco's hidden textarea so virtual keyboard appears on mobile
-            $("#mobile-source-editor-container").on("click pointerup touchend", function() {
+            $("#mobile-source-editor-container").on("click pointerup touchend", function () {
                 focusMobileEditor(sourceEditor, "mobile-source-editor-container");
             });
-            $("#mobile-keyboard-trigger").on("click pointerup touchend", function(event) {
+            $("#mobile-keyboard-trigger").on("click pointerup touchend", function (event) {
                 event.preventDefault();
                 focusMobileEditor(sourceEditor, "mobile-source-editor-container", { aggressive: true });
             });
 
-            $("#mobile-stdin-editor-container").on("click pointerup touchend", function() {
+            $("#mobile-stdin-editor-container").on("click pointerup touchend", function () {
                 focusMobileEditor(stdinEditor, "mobile-stdin-editor-container");
             });
 
             // Bind mobile UI tab switching
-            $(".mobile-bottom-nav .nav-item").click(function() {
+            $(".mobile-bottom-nav .nav-item").click(function () {
                 $(".mobile-bottom-nav .nav-item").removeClass("active");
                 $(this).addClass("active");
 
                 const tabId = $(this).attr("data-tab");
                 $(".mobile-tab-content").removeClass("active");
                 $(`#mobile-tab-${tabId}`).addClass("active");
-                
+
                 if (tabId === "ai") {
                     $("#mobile-ai-chat-placeholder").append($("#judge0-chat-container"));
                 }
-                
+
                 // Force Monaco Editors to layout properly when tabs become visible
-                setTimeout(function() {
+                setTimeout(function () {
                     if (sourceEditor) sourceEditor.layout();
                     if (stdinEditor) stdinEditor.layout();
                     if (stdoutEditor) stdoutEditor.layout();
@@ -793,7 +793,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             });
 
             // Bind accessory keys
-            $(".accessory-key").click(function() {
+            $(".accessory-key").click(function () {
                 const text = $(this).attr("data-insert");
                 if (sourceEditor) {
                     sourceEditor.trigger('keyboard', 'type', { text: text });
@@ -805,27 +805,27 @@ document.addEventListener("DOMContentLoaded", async function () {
             $("#mobile-run-btn").click(run);
 
             // Bind language selector
-            $("#mobile-lang-btn").click(function() {
+            $("#mobile-lang-btn").click(function () {
                 openMobileLanguageSheet();
             });
             $("#mobile-lang-backdrop, #mobile-lang-close-btn").click(closeMobileLanguageSheet);
 
             // Bind file operations
-            $("#mobile-file-menu-btn").click(function() {
+            $("#mobile-file-menu-btn").click(function () {
                 $("#mobile-file-modal").modal({
                     detachable: false,
                     transition: "slide up"
                 }).modal("show");
             });
-            $("#mobile-open-file-item").click(function() {
+            $("#mobile-open-file-item").click(function () {
                 $("#mobile-file-modal").modal("hide");
                 openAction();
             });
-            $("#mobile-save-file-item").click(function() {
+            $("#mobile-save-file-item").click(function () {
                 $("#mobile-file-modal").modal("hide");
                 saveAction();
             });
-            $("#mobile-theme-toggle-item").click(function() {
+            $("#mobile-theme-toggle-item").click(function () {
                 $("#mobile-file-modal").modal("hide");
                 $("#judge0-theme-toggle-btn").click();
             });
